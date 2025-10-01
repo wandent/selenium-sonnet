@@ -10,6 +10,7 @@ import json
 import os
 import re
 import shutil
+import sys
 import time
 from datetime import datetime
 from pathlib import Path
@@ -27,11 +28,12 @@ from selenium.common.exceptions import TimeoutException, WebDriverException
 
 
 class WebCrawler:
-    def __init__(self, base_url: str, max_pages: int, delay: float):
+    def __init__(self, base_url: str, max_pages: int, delay: float, all_mode: bool = False):
         """Initialize the web crawler."""
         self.base_url = base_url.rstrip('/')
         self.max_pages = max_pages
         self.delay = delay
+        self.all_mode = all_mode
         self.visited_urls: Set[str] = set()
         self.to_visit: List[str] = [base_url]
         self.pages_crawled = 0
@@ -388,6 +390,7 @@ class WebCrawler:
         report = {
             'site_url': self.base_url,
             'max_pages': self.max_pages,
+            'all_mode': self.all_mode,
             'delay': self.delay,
             'robots_txt_info': self.robots_txt_info,
             'crawl_duration_seconds': (self.end_time - self.start_time).total_seconds() if self.start_time and self.end_time else 0,
@@ -449,7 +452,8 @@ class WebCrawler:
                 f.write(f"Pages discovered but not crawled: {len(self.all_links) - self.pages_crawled}\n")
                 completion_rate = (self.pages_crawled / len(self.all_links) * 100) if len(self.all_links) > 0 else 100.0
                 f.write(f"Crawl completion rate: {completion_rate:.1f}%\n")
-                f.write(f"Max pages limit: {self.max_pages}\n")
+                crawl_mode = "ALL (with 1000 page safety limit)" if self.all_mode else str(self.max_pages)
+                f.write(f"Max pages limit: {crawl_mode}\n")
                 f.write(f"Delay between requests: {self.delay}s\n")
                 f.write(f"Total errors encountered: {len(self.errors)}\n")
             
@@ -465,8 +469,9 @@ class WebCrawler:
     
     def crawl(self):
         """Main crawling method."""
+        mode_description = "ALL pages (safety limit: 1000)" if self.all_mode else str(self.max_pages)
         print(f"Starting crawl of {self.base_url}")
-        print(f"Max pages: {self.max_pages}, Delay: {self.delay}s")
+        print(f"Max pages: {mode_description}, Delay: {self.delay}s")
         
         self.start_time = datetime.now()
         
@@ -486,7 +491,11 @@ class WebCrawler:
                     continue
                 
                 self.visited_urls.add(url)
-                self.crawl_page(url)
+                success = self.crawl_page(url)
+                
+                # In ALL mode, provide progress updates every 10 pages
+                if self.all_mode and self.pages_crawled % 10 == 0:
+                    print(f"Progress: {self.pages_crawled} pages crawled, {len(self.to_visit)} pages remaining in queue")
                 
                 # Respect delay
                 if self.delay > 0:
@@ -509,11 +518,25 @@ class WebCrawler:
             print(f"Output directory: {self.output_dir}")
 
 
+def parse_max_pages(value):
+    """Parse max-pages argument, supporting 'ALL' or integer values."""
+    if value.upper() == 'ALL':
+        return 1000  # Safety limit for ALL mode
+    try:
+        pages = int(value)
+        if pages <= 0:
+            raise argparse.ArgumentTypeError("max-pages must be a positive integer or 'ALL'")
+        return pages
+    except ValueError:
+        raise argparse.ArgumentTypeError("max-pages must be a positive integer or 'ALL'")
+
+
 def main():
     """Main function to handle command line arguments."""
     parser = argparse.ArgumentParser(description='Web Crawler using Selenium')
     parser.add_argument('url', help='Base URL to crawl')
-    parser.add_argument('--max-pages', type=int, default=10, help='Maximum number of pages to crawl')
+    parser.add_argument('--max-pages', type=parse_max_pages, default=10, 
+                       help='Maximum number of pages to crawl (positive integer or "ALL" for unlimited up to 1000)')
     parser.add_argument('--delay', type=float, default=1.0, help='Delay between requests in seconds')
     
     args = parser.parse_args()
@@ -524,8 +547,11 @@ def main():
         print("Error: Invalid URL. Please provide a valid URL with http:// or https://")
         return
     
+    # Determine if ALL mode was used
+    all_mode = len(sys.argv) > 1 and any('ALL' in arg.upper() for arg in sys.argv)
+    
     # Create and run crawler
-    crawler = WebCrawler(args.url, args.max_pages, args.delay)
+    crawler = WebCrawler(args.url, args.max_pages, args.delay, all_mode=all_mode)
     crawler.crawl()
 
 

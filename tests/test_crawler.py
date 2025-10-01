@@ -35,6 +35,16 @@ class TestWebCrawler(unittest.TestCase):
         self.assertEqual(crawler.pages_crawled, 0)
         self.assertEqual(crawler.site_domain, "example.com")
         self.assertEqual(str(crawler.output_dir), "output/example.com")
+        self.assertFalse(crawler.all_mode)  # Default should be False
+    
+    def test_all_mode_initialization(self):
+        """Test crawler initialization with ALL mode."""
+        crawler = WebCrawler(self.test_url, 1000, self.delay, all_mode=True)
+        
+        self.assertEqual(crawler.base_url, self.test_url)
+        self.assertEqual(crawler.max_pages, 1000)  # Should be set to safety limit
+        self.assertTrue(crawler.all_mode)
+        self.assertEqual(crawler.delay, self.delay)
     
     def test_robots_txt_setup(self):
         """Test robots.txt parser setup."""
@@ -240,6 +250,40 @@ class TestCrawlerIntegration(unittest.TestCase):
             
         except Exception as e:
             self.skipTest(f"Integration test skipped due to: {e}")
+
+
+class TestArgumentParsing(unittest.TestCase):
+    """Test command line argument parsing."""
+    
+    def test_parse_max_pages_integer(self):
+        """Test parsing integer values for max-pages."""
+        from crawler import parse_max_pages
+        
+        self.assertEqual(parse_max_pages("10"), 10)
+        self.assertEqual(parse_max_pages("100"), 100)
+        self.assertEqual(parse_max_pages("1"), 1)
+    
+    def test_parse_max_pages_all(self):
+        """Test parsing ALL value for max-pages."""
+        from crawler import parse_max_pages
+        
+        self.assertEqual(parse_max_pages("ALL"), 1000)
+        self.assertEqual(parse_max_pages("all"), 1000)
+        self.assertEqual(parse_max_pages("All"), 1000)
+    
+    def test_parse_max_pages_invalid(self):
+        """Test parsing invalid values for max-pages."""
+        from crawler import parse_max_pages
+        import argparse
+        
+        with self.assertRaises(argparse.ArgumentTypeError):
+            parse_max_pages("0")
+        
+        with self.assertRaises(argparse.ArgumentTypeError):
+            parse_max_pages("-1")
+        
+        with self.assertRaises(argparse.ArgumentTypeError):
+            parse_max_pages("invalid")
 
 
 if __name__ == '__main__':

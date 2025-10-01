@@ -6,9 +6,11 @@ A Python-based web crawler built with Selenium that respects robots.txt rules an
 
 - ✅ **Command-line interface** for easy usage
 - ✅ **Robots.txt compliance** - respects website crawling rules
-- ✅ **Configurable parameters** - URL, max pages, and delay
+- ✅ **Configurable parameters** - URL, max pages (including "ALL" mode), and delay
+- ✅ **ALL mode crawling** - crawl entire sites with safety limits (1000 pages max)
 - ✅ **Hierarchy preservation** - maintains original site structure
-- ✅ **Clean text extraction** - removes HTML tags and keeps only text content
+- ✅ **Markdown output** - clean content with comprehensive metadata and frontmatter
+- ✅ **Link mapping** - complete sitemap of all discovered links
 - ✅ **Automatic cleanup** - removes previous crawl data before new runs
 - ✅ **Comprehensive reporting** - detailed JSON reports with crawl statistics
 - ✅ **Error handling** - robust error tracking and reporting
@@ -60,6 +62,8 @@ python crawler.py <URL> --max-pages <NUMBER> --delay <SECONDS>
 
 - `URL` (required): The base URL to start crawling from
 - `--max-pages`: Maximum number of pages to crawl (default: 10)
+  - Use a positive integer to set a specific limit
+  - Use `ALL` to crawl all discoverable pages (safety limit: 1000 pages)
 - `--delay`: Delay between requests in seconds (default: 1.0)
 
 ### Examples
@@ -73,6 +77,12 @@ python crawler.py https://example.com --max-pages 20 --delay 2.0
 
 # Quick crawl with minimal delay
 python crawler.py https://blog.example.com --max-pages 5 --delay 0.5
+
+# Crawl ALL discoverable pages (up to 1000 for safety)
+python crawler.py https://example.com --max-pages ALL --delay 1
+
+# Comprehensive site crawl with longer delay for politeness
+python crawler.py https://docs.example.com --max-pages ALL --delay 2
 ```
 
 ## Output Structure
