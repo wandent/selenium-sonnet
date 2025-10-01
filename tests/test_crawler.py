@@ -93,19 +93,19 @@ class TestWebCrawler(unittest.TestCase):
         
         # Test root URL
         path = crawler.get_file_path_from_url("https://example.com/")
-        self.assertEqual(path.name, "index.txt")
+        self.assertEqual(path.name, "index.md")
         
         # Test URL with path
         path = crawler.get_file_path_from_url("https://example.com/about/")
-        self.assertEqual(str(path).endswith("about/index.txt"), True)
+        self.assertEqual(str(path).endswith("about/index.md"), True)
         
         # Test URL with file
         path = crawler.get_file_path_from_url("https://example.com/page.html")
-        self.assertEqual(path.name, "page.txt")
+        self.assertEqual(path.name, "page.md")
         
         # Test URL without extension
         path = crawler.get_file_path_from_url("https://example.com/contact")
-        self.assertEqual(path.name, "contact.txt")
+        self.assertEqual(path.name, "contact.md")
     
     def test_extract_links(self):
         """Test link extraction from HTML."""

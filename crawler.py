@@ -40,6 +40,8 @@ class WebCrawler:
         self.end_time = None
         self.robots_txt_info = {}
         self.driver = None
+        self.discovered_links: Dict[str, List[str]] = {}  # Maps page URL to list of links found on that page
+        self.all_links: Set[str] = set()  # All unique links discovered
         
         # Parse base URL for output directory
         parsed_url = urlparse(base_url)
@@ -158,6 +160,47 @@ class WebCrawler:
             })
             return ""
     
+    def extract_page_title(self, html_content: str) -> str:
+        """Extract page title from HTML."""
+        try:
+            soup = BeautifulSoup(html_content, 'html.parser')
+            title_tag = soup.find('title')
+            if title_tag:
+                return title_tag.get_text().strip()
+            
+            # Fallback to first h1 tag
+            h1_tag = soup.find('h1')
+            if h1_tag:
+                return h1_tag.get_text().strip()
+            
+            return "Untitled Page"
+        except Exception:
+            return "Untitled Page"
+    
+    def extract_page_description(self, html_content: str) -> str:
+        """Extract page description from HTML meta tags."""
+        try:
+            soup = BeautifulSoup(html_content, 'html.parser')
+            
+            # Try meta description first
+            meta_desc = soup.find('meta', attrs={'name': 'description'})
+            if meta_desc and meta_desc.get('content'):
+                return meta_desc.get('content').strip()
+            
+            # Try og:description
+            og_desc = soup.find('meta', attrs={'property': 'og:description'})
+            if og_desc and og_desc.get('content'):
+                return og_desc.get('content').strip()
+            
+            # Try twitter:description
+            twitter_desc = soup.find('meta', attrs={'name': 'twitter:description'})
+            if twitter_desc and twitter_desc.get('content'):
+                return twitter_desc.get('content').strip()
+            
+            return ""
+        except Exception:
+            return ""
+    
     def get_file_path_from_url(self, url: str) -> Path:
         """Generate file path from URL preserving hierarchy."""
         parsed_url = urlparse(url)
@@ -175,29 +218,72 @@ class WebCrawler:
         if '.' not in Path(path).name:
             path = path + '.html'
         
-        # Convert to .txt extension
+        # Convert to .md extension for markdown
         path = Path(path)
-        txt_path = path.with_suffix('.txt')
+        md_path = path.with_suffix('.md')
         
-        return self.output_dir / txt_path
+        return self.output_dir / md_path
     
     def save_page_content(self, url: str, content: str):
-        """Save page content to file maintaining directory structure."""
+        """Save page content as markdown with comprehensive metadata."""
         try:
             file_path = self.get_file_path_from_url(url)
             
             # Create directory if it doesn't exist
             file_path.parent.mkdir(parents=True, exist_ok=True)
             
-            # Extract text content
+            # Extract text content and get page info
             text_content = self.extract_text_content(content)
+            page_title = self.extract_page_title(content)
+            page_description = self.extract_page_description(content)
+            links_on_page = self.discovered_links.get(url, [])
             
-            # Write to file
+            # Generate markdown content with frontmatter
+            crawl_date = datetime.now().isoformat()
+            
+            # Write markdown file
             with open(file_path, 'w', encoding='utf-8') as f:
-                f.write(f"URL: {url}\n")
-                f.write(f"Crawled: {datetime.now().isoformat()}\n")
-                f.write("-" * 50 + "\n\n")
+                # YAML frontmatter with metadata
+                f.write("---\n")
+                f.write(f"title: \"{page_title}\"\n")
+                f.write(f"original_url: \"{url}\"\n")
+                f.write(f"filename: \"{file_path.name}\"\n")
+                f.write(f"scraping_date: \"{crawl_date}\"\n")
+                f.write(f"content_type: \"webpage\"\n")
+                if page_description:
+                    f.write(f"description: \"{page_description}\"\n")
+                f.write(f"links_found: {len(links_on_page)}\n")
+                if links_on_page:
+                    f.write("discovered_links:\n")
+                    for link in sorted(links_on_page)[:10]:  # Limit to first 10 links to avoid huge metadata
+                        f.write(f"  - \"{link}\"\n")
+                    if len(links_on_page) > 10:
+                        f.write(f"  # ... and {len(links_on_page) - 10} more links\n")
+                f.write("tags:\n")
+                f.write("  - \"web-crawl\"\n")
+                f.write(f"  - \"{urlparse(url).netloc}\"\n")
+                f.write("---\n\n")
+                
+                # Main content
+                f.write(f"# {page_title}\n\n")
+                f.write(f"**Source:** [{url}]({url})  \n")
+                f.write(f"**Crawled:** {crawl_date}  \n")
+                f.write(f"**Links found on this page:** {len(links_on_page)}\n\n")
+                
+                if page_description:
+                    f.write(f"**Description:** {page_description}\n\n")
+                
+                f.write("---\n\n")
+                f.write("## Content\n\n")
                 f.write(text_content)
+                
+                # Add links section if there are links
+                if links_on_page:
+                    f.write("\n\n---\n\n")
+                    f.write("## Links Found on This Page\n\n")
+                    for i, link in enumerate(sorted(links_on_page), 1):
+                        status = "✅ Crawled" if link in self.visited_urls else "🔗 Discovered"
+                        f.write(f"{i}. [{link}]({link}) - {status}\n")
             
             print(f"Saved: {file_path}")
             
@@ -210,8 +296,9 @@ class WebCrawler:
             })
     
     def extract_links(self, current_url: str, page_source: str) -> List[str]:
-        """Extract links from page source."""
+        """Extract links from page source and store them in the sitemap."""
         links = []
+        all_page_links = []
         try:
             soup = BeautifulSoup(page_source, 'html.parser')
             
@@ -219,12 +306,19 @@ class WebCrawler:
                 href = link['href']
                 absolute_url = urljoin(current_url, href)
                 
-                # Only include links from the same domain
+                # Store all links found on this page (for sitemap)
                 if urlparse(absolute_url).netloc == self.site_domain:
-                    # Remove fragment identifiers
-                    absolute_url = absolute_url.split('#')[0]
-                    if absolute_url not in self.visited_urls and absolute_url not in self.to_visit:
-                        links.append(absolute_url)
+                    # Remove fragment identifiers for consistency
+                    clean_url = absolute_url.split('#')[0]
+                    all_page_links.append(clean_url)
+                    self.all_links.add(clean_url)
+                    
+                    # Only include new links for crawling
+                    if clean_url not in self.visited_urls and clean_url not in self.to_visit:
+                        links.append(clean_url)
+            
+            # Store all links found on this page
+            self.discovered_links[current_url] = list(set(all_page_links))  # Remove duplicates
             
         except Exception as e:
             self.errors.append({
@@ -314,6 +408,61 @@ class WebCrawler:
         
         return report
     
+    def generate_sitemap(self):
+        """Generate sitemap file with all discovered links."""
+        sitemap_path = self.output_dir / 'sitemap.txt'
+        try:
+            with open(sitemap_path, 'w', encoding='utf-8') as f:
+                f.write(f"SITEMAP FOR {self.base_url}\n")
+                f.write(f"Generated: {datetime.now().isoformat()}\n")
+                f.write(f"Total unique links discovered: {len(self.all_links)}\n")
+                f.write(f"Pages crawled: {self.pages_crawled}\n")
+                f.write("=" * 80 + "\n\n")
+                
+                # Section 1: All unique links discovered (sorted)
+                f.write("ALL UNIQUE LINKS DISCOVERED:\n")
+                f.write("-" * 40 + "\n")
+                sorted_links = sorted(self.all_links)
+                for i, link in enumerate(sorted_links, 1):
+                    f.write(f"{i:4d}. {link}\n")
+                
+                f.write("\n" + "=" * 80 + "\n\n")
+                
+                # Section 2: Links organized by source page
+                f.write("LINKS BY SOURCE PAGE:\n")
+                f.write("-" * 40 + "\n")
+                for source_url, links_found in self.discovered_links.items():
+                    f.write(f"\nFROM: {source_url}\n")
+                    f.write(f"Found {len(links_found)} links:\n")
+                    for link in sorted(links_found):
+                        status = "✓ CRAWLED" if link in self.visited_urls else "○ DISCOVERED"
+                        f.write(f"  {status}: {link}\n")
+                
+                f.write("\n" + "=" * 80 + "\n\n")
+                
+                # Section 3: Summary statistics
+                f.write("CRAWL STATISTICS:\n")
+                f.write("-" * 40 + "\n")
+                f.write(f"Base URL: {self.base_url}\n")
+                f.write(f"Total unique links discovered: {len(self.all_links)}\n")
+                f.write(f"Pages actually crawled: {self.pages_crawled}\n")
+                f.write(f"Pages discovered but not crawled: {len(self.all_links) - self.pages_crawled}\n")
+                completion_rate = (self.pages_crawled / len(self.all_links) * 100) if len(self.all_links) > 0 else 100.0
+                f.write(f"Crawl completion rate: {completion_rate:.1f}%\n")
+                f.write(f"Max pages limit: {self.max_pages}\n")
+                f.write(f"Delay between requests: {self.delay}s\n")
+                f.write(f"Total errors encountered: {len(self.errors)}\n")
+            
+            print(f"Sitemap saved: {sitemap_path}")
+            
+        except Exception as e:
+            self.errors.append({
+                'type': 'sitemap_generation',
+                'error': str(e),
+                'timestamp': datetime.now().isoformat()
+            })
+            print(f"Error generating sitemap: {e}")
+    
     def crawl(self):
         """Main crawling method."""
         print(f"Starting crawl of {self.base_url}")
@@ -349,11 +498,13 @@ class WebCrawler:
             
             self.end_time = datetime.now()
             
-            # Generate report
+            # Generate report and sitemap
             report = self.generate_report()
+            self.generate_sitemap()
             
             print(f"\nCrawling completed!")
             print(f"Pages crawled: {self.pages_crawled}")
+            print(f"Links discovered: {len(self.all_links)}")
             print(f"Total errors: {len(self.errors)}")
             print(f"Output directory: {self.output_dir}")
 

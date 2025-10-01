@@ -82,19 +82,62 @@ The crawler creates an output directory structure that mirrors the original webs
 ```text
 output/
 └── example.com/
-    ├── index.txt                 # Homepage content
+    ├── index.md                 # Homepage content (Markdown)
     ├── about/
-    │   └── index.txt            # About page content
+    │   └── index.md            # About page content (Markdown)
     ├── products/
-    │   ├── index.txt            # Products listing
-    │   └── product1.txt         # Individual product page
-    └── report.json              # Crawl report
+    │   ├── index.md            # Products listing (Markdown)
+    │   └── product1.md         # Individual product page (Markdown)
+    ├── report.json              # Crawl report
+    └── sitemap.txt              # Site link map
 ```
 
 ### Output Files
 
-- **Text files (`.txt`)**: Clean text content extracted from HTML pages
+- **Markdown files (`.md`)**: Clean content with comprehensive metadata, frontmatter, and links
 - **report.json**: Comprehensive crawl report with statistics and errors
+- **sitemap.txt**: Complete map of all links discovered during the crawl
+
+## Markdown Format
+
+Each crawled page is saved as a Markdown file with comprehensive metadata:
+
+```markdown
+---
+title: "Page Title"
+original_url: "https://example.com/page"
+filename: "page.md"
+scraping_date: "2025-10-01T18:32:43.242693"
+content_type: "webpage"
+description: "Page meta description if available"
+links_found: 5
+discovered_links:
+  - "https://example.com/link1"
+  - "https://example.com/link2"
+tags:
+  - "web-crawl"
+  - "example.com"
+---
+
+# Page Title
+
+**Source:** [https://example.com/page](https://example.com/page)
+**Crawled:** 2025-10-01T18:32:43.242693
+**Links found on this page:** 5
+
+---
+
+## Content
+
+[Clean text content with paragraph breaks]
+
+---
+
+## Links Found on This Page
+
+1. [https://example.com/link1](https://example.com/link1) - ✅ Crawled
+2. [https://example.com/link2](https://example.com/link2) - 🔗 Discovered
+```
 
 ## Report Format
 
@@ -185,8 +228,9 @@ selenium-sonnet/
 │   └── test_crawler.py     # Test suite
 └── output/                 # Crawl output directory
     └── <domain>/           # Per-domain output folders
-        ├── *.txt           # Text content files
-        └── report.json     # Crawl report
+        ├── *.md            # Markdown content files with metadata
+        ├── report.json     # Crawl report
+        └── sitemap.txt     # Site link map
 ```
 
 ## Dependencies
