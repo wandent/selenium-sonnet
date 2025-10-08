@@ -1,4 +1,5 @@
 Create a crawler application using the python library selenium
+Refer to the documentation at https://www.selenium.dev/documentation/ for instructions on how to use it. 
 
 ## Requirements
 
