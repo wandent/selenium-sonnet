@@ -143,6 +143,89 @@ class TestWebCrawler(unittest.TestCase):
         # Should not include external domains
         self.assertFalse(any("other-site.com" in link for link in links))
     
+    def test_is_downloadable_file(self):
+        """Test downloadable file detection."""
+        crawler = WebCrawler(self.test_url, self.max_pages, self.delay)
+        
+        # Test PDF files
+        self.assertTrue(crawler.is_downloadable_file("https://example.com/document.pdf"))
+        self.assertTrue(crawler.is_downloadable_file("https://example.com/path/to/file.PDF"))
+        
+        # Test Word files
+        self.assertTrue(crawler.is_downloadable_file("https://example.com/document.doc"))
+        self.assertTrue(crawler.is_downloadable_file("https://example.com/document.docx"))
+        
+        # Test Excel files
+        self.assertTrue(crawler.is_downloadable_file("https://example.com/spreadsheet.xls"))
+        self.assertTrue(crawler.is_downloadable_file("https://example.com/spreadsheet.xlsx"))
+        
+        # Test non-downloadable files
+        self.assertFalse(crawler.is_downloadable_file("https://example.com/page.html"))
+        self.assertFalse(crawler.is_downloadable_file("https://example.com/image.jpg"))
+        self.assertFalse(crawler.is_downloadable_file("https://example.com/"))
+    
+    def test_get_file_type_from_url(self):
+        """Test file type detection from URL."""
+        crawler = WebCrawler(self.test_url, self.max_pages, self.delay)
+        
+        # Test different file types
+        self.assertEqual(crawler.get_file_type_from_url("https://example.com/doc.pdf"), "pdf")
+        self.assertEqual(crawler.get_file_type_from_url("https://example.com/doc.doc"), "word")
+        self.assertEqual(crawler.get_file_type_from_url("https://example.com/doc.docx"), "word")
+        self.assertEqual(crawler.get_file_type_from_url("https://example.com/sheet.xls"), "excel")
+        self.assertEqual(crawler.get_file_type_from_url("https://example.com/sheet.xlsx"), "excel")
+        self.assertEqual(crawler.get_file_type_from_url("https://example.com/page.html"), "unknown")
+    
+    def test_get_download_path_from_url(self):
+        """Test download file path generation."""
+        crawler = WebCrawler(self.test_url, self.max_pages, self.delay)
+        
+        # Test PDF file path
+        path = crawler.get_download_path_from_url("https://example.com/documents/report.pdf")
+        self.assertEqual(path.name, "report.pdf")
+        self.assertTrue("pdf" in str(path))
+        
+        # Test Word file path
+        path = crawler.get_download_path_from_url("https://example.com/files/document.docx")
+        self.assertEqual(path.name, "document.docx")
+        self.assertTrue("word" in str(path))
+        
+        # Test Excel file path
+        path = crawler.get_download_path_from_url("https://example.com/data/spreadsheet.xlsx")
+        self.assertEqual(path.name, "spreadsheet.xlsx")
+        self.assertTrue("excel" in str(path))
+    
+    def test_extract_links_with_files(self):
+        """Test link extraction including downloadable files."""
+        crawler = WebCrawler(self.test_url, self.max_pages, self.delay)
+        
+        html_content = '''
+        <html>
+            <body>
+                <a href="/page1">Page 1</a>
+                <a href="/document.pdf">PDF Document</a>
+                <a href="/spreadsheet.xlsx">Excel File</a>
+                <a href="/report.docx">Word Document</a>
+                <a href="https://example.com/other.pdf">Other PDF</a>
+            </body>
+        </html>
+        '''
+        
+        with patch.object(crawler, 'download_file', return_value=True) as mock_download:
+            links = crawler.extract_links(self.test_url, html_content)
+            
+            # Should find downloadable files
+            self.assertTrue(len(crawler.downloadable_files.get(self.test_url, [])) > 0)
+            
+            # Should call download_file for each file
+            self.assertTrue(mock_download.call_count >= 3)  # At least 3 files
+            
+            # Should not include file URLs in regular links for crawling
+            file_links_in_crawl_links = any(
+                crawler.is_downloadable_file(link) for link in links
+            )
+            self.assertFalse(file_links_in_crawl_links)
+    
     def test_cleanup_output_directory(self):
         """Test output directory cleanup."""
         with tempfile.TemporaryDirectory() as temp_dir:

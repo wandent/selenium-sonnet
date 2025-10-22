@@ -11,6 +11,7 @@ A Python-based web crawler built with Selenium that respects robots.txt rules an
 - ✅ **Hierarchy preservation** - maintains original site structure
 - ✅ **Markdown output** - clean content with comprehensive metadata and frontmatter
 - ✅ **Link mapping** - complete sitemap of all discovered links
+- ✅ **File downloads** - automatically downloads PDF, Word, and Excel files
 - ✅ **Automatic cleanup** - removes previous crawl data before new runs
 - ✅ **Comprehensive reporting** - detailed JSON reports with crawl statistics
 - ✅ **Error handling** - robust error tracking and reporting
@@ -98,6 +99,16 @@ output/
     ├── products/
     │   ├── index.md            # Products listing (Markdown)
     │   └── product1.md         # Individual product page (Markdown)
+    ├── files/                   # Downloaded files directory
+    │   ├── pdf/
+    │   │   ├── report.pdf
+    │   │   └── report.pdf.meta.md    # File metadata
+    │   ├── word/
+    │   │   ├── document.docx
+    │   │   └── document.docx.meta.md
+    │   └── excel/
+    │       ├── data.xlsx
+    │       └── data.xlsx.meta.md
     ├── report.json              # Crawl report
     └── sitemap.txt              # Site link map
 ```
@@ -149,6 +160,61 @@ tags:
 2. [https://example.com/link2](https://example.com/link2) - 🔗 Discovered
 ```
 
+## File Downloads
+
+The crawler automatically detects and downloads the following file types:
+
+- **PDF files** (`.pdf`)
+- **Microsoft Word documents** (`.doc`, `.docx`)
+- **Microsoft Excel spreadsheets** (`.xls`, `.xlsx`)
+
+### File Organization
+
+Downloaded files are organized in the `files/` directory:
+
+- `files/pdf/` - PDF documents
+- `files/word/` - Word documents
+- `files/excel/` - Excel spreadsheets
+
+### File Metadata
+
+Each downloaded file gets a companion `.meta.md` file with information:
+
+```markdown
+---
+title: "document.pdf"
+original_url: "https://example.com/docs/document.pdf"
+filename: "document.pdf"
+file_path: "output/example.com/files/pdf/document.pdf"
+download_date: "2025-10-03T14:30:45.123456"
+content_type: "application/pdf"
+file_size_bytes: 2048576
+file_type: "pdf"
+found_on_page: "https://example.com/downloads"
+tags:
+  - "file-download"
+  - "pdf"
+  - "example.com"
+---
+
+# Downloaded File: document.pdf
+
+**Source URL:** [https://example.com/docs/document.pdf](https://example.com/docs/document.pdf)  
+**Downloaded:** 2025-10-03T14:30:45.123456  
+**File Size:** 2,048,576 bytes  
+**Content Type:** application/pdf  
+**File Type:** pdf  
+**Found on Page:** [https://example.com/downloads](https://example.com/downloads)  
+
+---
+
+## File Information
+
+This pdf file was automatically downloaded during the web crawling process.
+
+**Local Path:** `output/example.com/files/pdf/document.pdf`
+```
+
 ## Report Format
 
 The `report.json` file contains detailed information about the crawling session:
@@ -166,6 +232,14 @@ The `report.json` file contains detailed information about the crawling session:
   },
   "crawl_duration_seconds": 45.23,
   "pages_crawled": 8,
+  "files_found": 12,
+  "files_downloaded": 11,
+  "file_types_found": {
+    "pdf": 7,
+    "word": 3,
+    "excel": 2
+  },
+  "files_directory": "output/example.com/files",
   "output_folder": "output/example.com",
   "total_errors": 1,
   "errors": [
